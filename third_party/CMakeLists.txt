@@ -1,0 +1,9 @@
+set(_FFX_BUILD_TESTING ${BUILD_TESTING})
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+if (FFX_INSTALL_ALPAKA)
+  add_subdirectory(alpaka SYSTEM)
+else ()
+  add_subdirectory(alpaka SYSTEM EXCLUDE_FROM_ALL)
+endif ()
+set(BUILD_TESTING ${_FFX_BUILD_TESTING} CACHE BOOL "" FORCE)
+

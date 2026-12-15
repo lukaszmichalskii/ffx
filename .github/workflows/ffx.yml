@@ -1,0 +1,76 @@
+name: ffx
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  BUILD_DIR: build
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ vars.DOCKER_IMAGE }}
+      options: --user root
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: lint
+        run: make lint
+
+  build:
+    needs: lint
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ vars.DOCKER_IMAGE }}
+      options: --user root
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: build
+        run: make build WERROR=ON
+
+      # tar preserves exec bits and symlinks across the upload/download round
+      # trip, which the artifact actions themselves don't guarantee.
+      - name: archive build output
+        run: tar -C "$BUILD_DIR" -czf build.tar.gz .
+
+      - name: upload build output
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-output
+          path: build.tar.gz
+          retention-days: 1
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ vars.DOCKER_IMAGE }}
+      options: --user root
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: download build output
+        uses: actions/download-artifact@v8
+        with:
+          name: build-output
+
+      - name: extract build output
+        run: mkdir -p "$BUILD_DIR" && tar -C "$BUILD_DIR" -xzf build.tar.gz
+
+      - name: test
+        run: make test

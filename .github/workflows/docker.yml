@@ -1,0 +1,43 @@
+name: ffx-docker-image
+run-name: "ffx-docker-image (${{ inputs.tag || github.sha }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish (defaults to a short-SHA tag; 'latest' is always updated too)"
+        required: false
+        default: ""
+
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_OWNER: ${{ github.repository_owner }}
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v7
+
+      - name: determine tag
+        id: vars
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          echo "tag=${INPUT_TAG:-sha-$(git rev-parse --short HEAD)}" >> "$GITHUB_OUTPUT"
+
+      - name: log in to ghcr.io
+        run: make docker-login
+
+      - name: build and push
+        env:
+          TAG: ${{ steps.vars.outputs.tag }}
+        run: make docker-push CI_TAG="$TAG"
